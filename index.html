@@ -132,7 +132,7 @@ async function doSecret() {
   const { data, error } = await sb.rpc('verify_secret', { p_key: $('key').value });
   authBusy = false;
   $('secretBtn').disabled = false;
-  if (error) { $('secretErr').textContent = 'সংযোগে সমস্যা, আবার চেষ্টা করুন'; return; }
+  if (error) { console.log('Secret RPC Error:', error);  $('secretErr').textContent = error.message;  return;  }
   if (data === true) {
     $('key').value = '';
     sessionStorage.setItem('torino_ok', '1');
