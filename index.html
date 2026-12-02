@@ -132,7 +132,7 @@ async function doSecret() {
   const { data, error } = await sb.rpc('verify_secret', { p_key: $('key').value });
   authBusy = false;
   $('secretBtn').disabled = false;
-  if (error) { console.log('Secret RPC Error:', error);  $('secretErr').textContent = error.message;  return;  }
+  if (error) { $('secretErr').textContent = 'সংযোগে সমস্যা, আবার চেষ্টা করুন'; return; }
   if (data === true) {
     $('key').value = '';
     sessionStorage.setItem('torino_ok', '1');
@@ -256,20 +256,37 @@ async function send() {
   if (sending) return;
   const body = $('input').value.trim();
   if (!body) return;
-  sending = true; $('sendBtn').disabled = true;
-  $('input').value = ''; $('input').style.height = 'auto';
-  const { data, error } = await sb.from('messages')
-    .insert({ body })
-    .select()
-    .single();
-  sending = false; $('sendBtn').disabled = false;
-  if (error) {
-    alert('পাঠানো যায়নি। Login, sender_id default এবং RLS policy পরীক্ষা করুন।');
-    $('input').value = body;
-    $('input').focus();
+  if (!me) {
+    alert('Login session পাওয়া যায়নি। আবার Login করুন।');
     return;
   }
-  msgs.set(data.id, data); render(true);
+
+  sending = true;
+  $('sendBtn').disabled = true;
+
+  const { data, error } = await sb
+    .from('messages')
+    .insert({ body, sender_id: me })
+    .select()
+    .single();
+
+  sending = false;
+  $('sendBtn').disabled = false;
+
+  if (error) {
+    alert(
+      'Message send error: ' + error.message +
+      '\nCode: ' + (error.code || '-') +
+      '\nDetails: ' + (error.details || '-') +
+      '\nHint: ' + (error.hint || '-')
+    );
+    return;
+  }
+
+  $('input').value = '';
+  $('input').style.height = 'auto';
+  msgs.set(data.id, data);
+  render(true);
 }
 $('sendBtn').onclick = send;
 $('input').oninput = e => {
