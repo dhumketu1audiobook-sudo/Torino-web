@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#14111c">
+<title>Torino</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --bg:#14111c; --card:#201b2e; --mine:#5b3fa0; --theirs:#2b2540; --txt:#f1edf8; --dim:#9a93ad; --acc:#9b72e8; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--txt); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .view { display:none; height:100dvh; }
+  .view.on { display:flex; }
+  .center { align-items:center; justify-content:center; padding:24px; }
+  .box { width:100%; max-width:360px; text-align:center; }
+  h1 { margin:0 0 4px; font-size:36px; font-weight:600; }
+  .sub { color:var(--dim); margin-bottom:28px; }
+  input,textarea { width:100%; padding:13px 14px; margin-bottom:12px; border-radius:12px; border:1px solid #3a3350; background:var(--card); color:var(--txt); font-size:16px; outline:none; font-family:inherit; }
+  input:focus,textarea:focus { border-color:var(--acc); }
+  button { font-family:inherit; cursor:pointer; }
+  .btn { width:100%; padding:13px; border:0; border-radius:12px; background:var(--acc); color:#fff; font-size:16px; font-weight:600; }
+  .btn:disabled,.send:disabled,.attach:disabled { opacity:.5; cursor:not-allowed; }
+  .link { background:none; border:0; color:var(--dim); margin-top:14px; font-size:14px; }
+  .err { color:#ff7b7b; min-height:20px; font-size:14px; margin-bottom:8px; }
+  #chat { flex-direction:column; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:var(--card); border-bottom:1px solid #2f2943; }
+  header b { font-size:18px; }
+  header button { background:none; border:0; color:var(--dim); font-size:14px; margin-left:12px; }
+  .tools { display:flex; align-items:center; justify-content:space-between; padding:6px 12px; font-size:12px; color:var(--dim); border-bottom:1px solid #2a2438; }
+  .tools button { background:none; border:0; color:var(--acc); font-size:12px; margin-left:12px; padding:2px 0; }
+  #list { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:6px; }
+  .m { max-width:80%; padding:9px 13px; border-radius:16px; white-space:pre-wrap; overflow-wrap:anywhere; font-size:16px; line-height:1.35; }
+  .m.media { padding:6px; }
+  .m.media > span:not(.t) { display:block; padding:4px 7px 0; }
+  .m.media .t { padding-right:7px; }
+  .m.me { align-self:flex-end; background:var(--mine); border-bottom-right-radius:5px; }
+  .m.th { align-self:flex-start; background:var(--theirs); border-bottom-left-radius:5px; }
+  .m img,.m video { display:block; max-width:100%; max-height:340px; border-radius:11px; background:#0004; }
+  .m img { cursor:zoom-in; }
+  .ph { min-height:170px; min-width:min(240px,60vw); }
+  .t { display:block; text-align:right; font-size:10px; color:#ffffff99; margin-top:3px; }
+  .acts { display:none; gap:16px; justify-content:flex-end; margin-top:5px; }
+  .m.sel .acts { display:flex; }
+  .acts button { background:none; border:0; font-size:12px; padding:0; color:#d8ccf5; }
+  .acts .rm { color:#ffb3b3; }
+  .day { align-self:center; color:var(--dim); font-size:12px; margin:8px 0 2px; }
+  .bar { display:flex; gap:8px; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); background:var(--card); border-top:1px solid #2f2943; align-items:flex-end; }
+  .bar textarea { margin:0; resize:none; max-height:120px; border-radius:22px; }
+  .send,.attach { width:46px; height:46px; border:0; border-radius:50%; background:var(--acc); color:#fff; font-size:20px; flex:none; }
+  .attach { background:#3a3350; font-size:19px; }
+  .status { color:var(--dim); font-size:12px; text-align:center; padding:4px 8px; }
+  .status:empty { display:none; }
+  #viewer { position:fixed; inset:0; background:#000e; display:none; align-items:center; justify-content:center; z-index:50; }
+  #viewer.on { display:flex; }
+  #viewer img { max-width:100%; max-height:100%; }
+</style>
+</head>
+<body>
+
+<div id="login" class="view center">
+  <div class="box">
+    <h1>Torino</h1>
+    <div class="sub">A Private Space for Two</div>
+    <input id="email" type="email" placeholder="Email" autocomplete="username">
+    <input id="pass" type="password" placeholder="Password" autocomplete="current-password">
+    <div class="err" id="loginErr"></div>
+    <button class="btn" id="loginBtn">Login</button>
+  </div>
+</div>
+
+<div id="secret" class="view center">
+  <div class="box">
+    <h1>🔑</h1>
+    <div class="sub">Secret Key দিন</div>
+    <input id="key" type="password" placeholder="Secret Key" autocomplete="off">
+    <div class="err" id="secretErr"></div>
+    <button class="btn" id="secretBtn">Enter</button>
+    <button class="link" id="secretOut">Logout</button>
+  </div>
+</div>
+
+<div id="chat" class="view">
+  <header>
+    <b>Torino</b>
+    <span><button id="lockBtn">🔒 Lock</button><button id="outBtn">Logout</button></span>
+  </header>
+  <div class="tools">
+    <span id="usage"></span>
+    <span><button id="saveAllBtn">⬇ সব Save</button><button id="cleanBtn">🧹 পুরনো মুছো</button></span>
+  </div>
+  <div id="status" class="status" aria-live="polite"></div>
+  <div id="list"></div>
+  <div class="bar">
+    <button class="attach" id="attachBtn" aria-label="Attach">📎</button>
+    <input id="file" type="file" accept="image/*,video/*" hidden>
+    <textarea id="input" rows="1" placeholder="মেসেজ লিখুন..." maxlength="5000"></textarea>
+    <button class="send" id="sendBtn" aria-label="Send">➤</button>
+  </div>
+</div>
+
+<div id="viewer"><img id="viewerImg" alt=""></div>
+
+<script>
+const SUPABASE_URL = "https://byrfjeobvfownabgxgpg.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ5cmZqZW9idmZvd25hYmd4Z3BnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMTM0MjgsImV4cCI6MjExMTc4OTQyOH0.LJMLpWzbx7GirkFafUfhkmXlj4Dhev-J-elPQNLvbpI";
+const LOCK_AFTER_MS = 60000;
+
+const BUCKET = 'torino-media';
+const MAX_FILE = 50 * 1024 * 1024;
+const MAX_IMG_DIM = 1600;
+const STORAGE_LIMIT = 1024 * 1024 * 1024;
+const EXT = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif',
+              'video/mp4':'mp4', 'video/webm':'webm', 'video/quicktime':'mov' };
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+let me = null, channel = null, hiddenAt = null;
+let loading = false, sending = false, authBusy = false, uploading = false, stick = true;
+const msgs = new Map(), els = new Map(), urlCache = new Map();
+
+function show(id) {
+  for (const v of document.querySelectorAll('.view')) v.classList.remove('on');
+  $(id).classList.add('on');
+}
+function setStatus(message = '') { $('status').textContent = message; }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function fmtSize(b) {
+  if (b >= 1024 ** 3) return (b / 1024 ** 3).toFixed(2) + ' GB';
+  if (b >= 1024 ** 2) return (b / 1024 ** 2).toFixed(1) + ' MB';
+  return Math.max(1, Math.round(b / 1024)) + ' KB';
+}
+function scrollToBottom() { const l = $('list'); l.scrollTop = l.scrollHeight; }
+$('list').addEventListener('scroll', () => {
+  const l = $('list');
+  stick = l.scrollHeight - l.scrollTop - l.clientHeight < 120;
+});
+
+function clearChat() {
+  msgs.clear(); els.clear(); urlCache.clear();
+  $('list').replaceChildren();
+  stick = true;
+}
+
+async function init() {
+  const { data: { session }, error } = await sb.auth.getSession();
+  if (error) { show('login'); $('loginErr').textContent = 'Session পাওয়া যায়নি'; return; }
+  if (!session) return show('login');
+  me = session.user.id;
+  if (sessionStorage.getItem('torino_ok') === '1') await enterChat();
+  else show('secret');
+}
+
+// ---------- Login ----------
+async function doLogin() {
+  if (authBusy) return;
+  authBusy = true;
+  $('loginErr').textContent = '';
+  $('loginBtn').disabled = true;
+  const { data, error } = await sb.auth.signInWithPassword({
+    email: $('email').value.trim(), password: $('pass').value
+  });
+  authBusy = false;
+  $('loginBtn').disabled = false;
+  if (error) { $('loginErr').textContent = 'Email বা password ভুল'; return; }
+  me = data.user.id;
+  $('pass').value = '';
+  sessionStorage.removeItem('torino_ok');
+  show('secret');
+  $('key').focus();
+}
+$('loginBtn').onclick = doLogin;
+$('pass').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
+
+// ---------- Secret key ----------
+async function doSecret() {
+  if (authBusy) return;
+  authBusy = true;
+  $('secretErr').textContent = '';
+  $('secretBtn').disabled = true;
+  const { data, error } = await sb.rpc('verify_secret', { p_key: $('key').value });
+  authBusy = false;
+  $('secretBtn').disabled = false;
+  if (error) { $('secretErr').textContent = 'সংযোগে সমস্যা, আবার চেষ্টা করুন'; return; }
+  if (data === true) {
+    $('key').value = '';
+    sessionStorage.setItem('torino_ok', '1');
+    await enterChat();
+  } else {
+    $('key').value = '';
+    $('secretErr').textContent = 'Key ভুল অথবা সাময়িকভাবে চেষ্টা বন্ধ আছে';
+  }
+}
+$('secretBtn').onclick = doSecret;
+$('key').onkeydown = e => { if (e.key === 'Enter') doSecret(); };
+
+async function logout() {
+  await stopRealtime();
+  sessionStorage.removeItem('torino_ok');
+  await sb.auth.signOut();
+  me = null; clearChat(); setStatus('');
+  show('login');
+}
+$('outBtn').onclick = logout;
+$('secretOut').onclick = logout;
+
+async function lock() {
+  await stopRealtime();
+  sessionStorage.removeItem('torino_ok');
+  clearChat(); setStatus('');
+  show('secret');
+  $('key').value = '';
+}
+$('lockBtn').onclick = lock;
+
+// ---------- Chat ----------
+async function enterChat() {
+  if (!me) return show('login');
+  show('chat');
+  await stopRealtime();
+  await loadMessages();
+  await startRealtime();
+  $('input').focus();
+}
+
+async function loadMessages() {
+  if (loading) return;
+  loading = true;
+  setStatus('মেসেজ লোড হচ্ছে…');
+  const { data, error } = await sb.from('messages').select('*')
+    .order('created_at', { ascending: false }).limit(500);
+  loading = false;
+  if (error) {
+    setStatus('মেসেজ লোড হয়নি — Database/RLS সেটিংস পরীক্ষা করুন');
+    return;
+  }
+  syncMessages(data.reverse());
+  setStatus('');
+  refreshUsage();
+}
+
+function syncMessages(rows) {
+  const ids = new Set(rows.map(r => r.id));
+  for (const id of [...els.keys()]) if (!ids.has(id)) removeMsg(id);
+  const added = rows.filter(r => !els.has(r.id));
+  let lastCreated = '';
+  for (const m of msgs.values()) if (m.created_at > lastCreated) lastCreated = m.created_at;
+  if (added.some(r => r.created_at < lastCreated)) {
+    clearChat();
+    rows.forEach(r => addMsg(r));
+  } else {
+    added.forEach(r => addMsg(r));
+  }
+  if (added.length && stick) scrollToBottom();
+}
+
+async function startRealtime() {
+  await stopRealtime();
+  channel = sb.channel('torino-messages')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, payload => {
+      if (payload.eventType === 'INSERT') { addMsg(payload.new); if (stick) scrollToBottom(); refreshUsage(); }
+      else if (payload.eventType === 'DELETE') { removeMsg(payload.old.id); refreshUsage(); }
+    })
+    .subscribe(status => {
+      if (status === 'SUBSCRIBED') { if (!uploading) setStatus(''); }
+      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setStatus('Live connection বিচ্ছিন্ন — নেটওয়ার্ক পরীক্ষা করুন');
+    });
+}
+async function stopRealtime() {
+  if (channel) {
+    const oldChannel = channel;
+    channel = null;
+    await sb.removeChannel(oldChannel);
+  }
+}
+
+// ---------- Rendering ----------
+function fmt(iso) {
+  return new Date(iso).toLocaleTimeString('bn-BD', { hour: 'numeric', minute: '2-digit' });
+}
+function dayLabel(iso) {
+  return new Date(iso).toLocaleDateString('bn-BD', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function addMsg(m) {
+  if (els.has(m.id)) return;
+  msgs.set(m.id, m);
+  const list = $('list');
+  const day = dayLabel(m.created_at);
+  const days = list.querySelectorAll('.day');
+  const last = days[days.length - 1];
+  if (!last || last.dataset.day !== day) {
+    const d = document.createElement('div');
+    d.className = 'day'; d.dataset.day = day; d.textContent = day;
+    list.appendChild(d);
+  }
+  const el = buildEl(m);
+  els.set(m.id, el);
+  list.appendChild(el);
+}
+
+function removeMsg(id) {
+  const el = els.get(id);
+  if (el) el.remove();
+  els.delete(id); msgs.delete(id);
+  for (const d of [...$('list').querySelectorAll('.day')]) {
+    const n = d.nextElementSibling;
+    if (!n || !n.classList.contains('m')) d.remove();
+  }
+}
+
+function buildEl(m) {
+  const mine = m.sender_id === me;
+  const el = document.createElement('div');
+  el.className = 'm ' + (mine ? 'me' : 'th') + (m.media_path ? ' media' : '');
+  if (m.media_path) el.appendChild(mediaNode(m));
+  if (m.body) {
+    const b = document.createElement('span'); b.textContent = m.body; el.appendChild(b);
+  }
+  const t = document.createElement('span'); t.className = 't'; t.textContent = fmt(m.created_at);
+  el.appendChild(t);
+
+  const acts = document.createElement('div'); acts.className = 'acts';
+  if (m.media_path) {
+    const dl = document.createElement('button'); dl.textContent = '⬇ Save';
+    dl.onclick = async e => { e.stopPropagation(); await downloadMedia(m); };
+    acts.appendChild(dl);
+  }
+  if (mine) {
+    const rm = document.createElement('button'); rm.className = 'rm'; rm.textContent = '🗑 Delete';
+    rm.onclick = async e => { e.stopPropagation(); await deleteMessage(m); };
+    acts.appendChild(rm);
+  }
+  if (acts.children.length) {
+    el.appendChild(acts);
+    el.onclick = () => el.classList.toggle('sel');
+  }
+  return el;
+}
+
+// ---------- Media display ----------
+const io = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    if (e.isIntersecting) { io.unobserve(e.target); loadSrc(e.target); }
+  }
+}, { root: $('list'), rootMargin: '300px' });
+
+async function getUrl(path) {
+  const c = urlCache.get(path);
+  if (c && c.exp > Date.now() + 300000) return c.url;
+  const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(path, 3600);
+  if (error || !data) return null;
+  urlCache.set(path, { url: data.signedUrl, exp: Date.now() + 3600000 });
+  return data.signedUrl;
+}
+async function loadSrc(n) {
+  const url = await getUrl(n.dataset.path);
+  if (url) n.src = url;
+}
+
+function mediaNode(m) {
+  const isVideo = m.media_type === 'video';
+  const n = document.createElement(isVideo ? 'video' : 'img');
+  n.dataset.path = m.media_path;
+  n.className = 'ph';
+  const done = () => { n.classList.remove('ph'); if (stick) scrollToBottom(); };
+  if (isVideo) {
+    n.controls = true; n.preload = 'metadata'; n.playsInline = true;
+    n.addEventListener('loadedmetadata', done);
+    n.onclick = e => e.stopPropagation();
+  } else {
+    n.alt = '';
+    n.addEventListener('load', done);
+    n.onclick = e => { e.stopPropagation(); if (n.src) openViewer(n.src); };
+  }
+  n.addEventListener('error', () => n.classList.remove('ph'));
+  io.observe(n);
+  return n;
+}
+
+function openViewer(src) { $('viewerImg').src = src; $('viewer').classList.add('on'); }
+$('viewer').onclick = () => { $('viewer').classList.remove('on'); $('viewerImg').src = ''; };
+
+// ---------- Sending text ----------
+async function send() {
+  if (sending || uploading) return;
+  const body = $('input').value.trim();
+  if (!body) return;
+  if (!me) { alert('Login session পাওয়া যায়নি। আবার Login করুন।'); return; }
+
+  sending = true;
+  $('sendBtn').disabled = true;
+  const { data, error } = await sb.from('messages')
+    .insert({ body, sender_id: me }).select().single();
+  sending = false;
+  $('sendBtn').disabled = false;
+
+  if (error) {
+    alert('Message send error: ' + error.message +
+      '\nCode: ' + (error.code || '-') +
+      '\nDetails: ' + (error.details || '-') +
+      '\nHint: ' + (error.hint || '-'));
+    return;
+  }
+  $('input').value = '';
+  $('input').style.height = 'auto';
+  addMsg(data);
+  scrollToBottom();
+}
+$('sendBtn').onclick = send;
+$('input').oninput = e => {
+  e.target.style.height = 'auto';
+  e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
+};
+$('input').onkeydown = e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+};
+
+// ---------- Sending photo / video ----------
+function setBusy(b) { $('sendBtn').disabled = b; $('attachBtn').disabled = b; }
+
+async function compressImage(file) {
+  if (file.type === 'image/gif') return file;
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, MAX_IMG_DIM / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bmp, 0, 0, w, h);
+    if (bmp.close) bmp.close();
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+    if (blob && (blob.size < file.size || !EXT[file.type])) return blob;
+    return file;
+  } catch (_) {
+    return file;
+  }
+}
+
+async function uploadFile(path, blob, type, onProgress) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) throw new Error('Login session নেই');
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`);
+    xhr.setRequestHeader('Authorization', 'Bearer ' + session.access_token);
+    xhr.setRequestHeader('apikey', SUPABASE_KEY);
+    xhr.setRequestHeader('x-upsert', 'false');
+    xhr.setRequestHeader('Content-Type', type);
+    xhr.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) return resolve();
+      let msg = 'Upload ব্যর্থ (' + xhr.status + ')';
+      try { const j = JSON.parse(xhr.responseText); msg += ': ' + (j.message || j.error || ''); } catch (_) {}
+      reject(new Error(msg));
+    };
+    xhr.onerror = () => reject(new Error('নেটওয়ার্ক সমস্যা'));
+    xhr.send(blob);
+  });
+}
+
+async function sendMedia(file) {
+  if (uploading || sending) return;
+  if (!me) { alert('Login session পাওয়া যায়নি। আবার Login করুন।'); return; }
+  const kind = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : null;
+  if (!kind) { alert('শুধু ছবি বা ভিডিও পাঠানো যায়'); return; }
+
+  uploading = true; setBusy(true);
+  let path = null;
+  try {
+    setStatus('প্রস্তুত করা হচ্ছে…');
+    let blob = file;
+    if (kind === 'image') blob = await compressImage(file);
+    const type = blob.type || file.type;
+    const ext = EXT[type];
+    if (!ext) throw new Error('এই ফাইলের ধরন (' + (type || 'অজানা') + ') সাপোর্ট করে না');
+    if (blob.size > MAX_FILE) throw new Error('ফাইল ৫০ MB-এর বেশি (' + fmtSize(blob.size) + ')');
+
+    path = `${me}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    await uploadFile(path, blob, type, p => setStatus(`আপলোড হচ্ছে… ${Math.round(p * 100)}%`));
+
+    const caption = $('input').value.trim();
+    const { data, error } = await sb.from('messages').insert({
+      body: caption, sender_id: me,
+      media_path: path, media_type: kind, media_size: blob.size
+    }).select().single();
+    if (error) throw error;
+    path = null;
+
+    $('input').value = ''; $('input').style.height = 'auto';
+    addMsg(data); scrollToBottom();
+    setStatus('');
+    refreshUsage();
+  } catch (err) {
+    if (path) { try { await sb.storage.from(BUCKET).remove([path]); } catch (_) {} }
+    setStatus('');
+    alert('পাঠানো যায়নি: ' + (err.message || err));
+  } finally {
+    uploading = false; setBusy(false);
+  }
+}
+$('attachBtn').onclick = () => { if (!uploading) $('file').click(); };
+$('file').onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) await sendMedia(f);
+};
+
+// ---------- Save / Delete ----------
+function fileNameFor(m) {
+  const ext = m.media_path.split('.').pop();
+  return 'torino-' + m.created_at.slice(0, 19).replace(/[:T]/g, '-') + '.' + ext;
+}
+
+async function downloadMedia(m) {
+  const name = fileNameFor(m);
+  const { data, error } = await sb.storage.from(BUCKET)
+    .createSignedUrl(m.media_path, 120, { download: name });
+  if (error || !data) { alert('Save করা যায়নি'); return false; }
+  const a = document.createElement('a');
+  a.href = data.signedUrl; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  return true;
+}
+
+async function deleteMessage(m) {
+  const text = m.media_path
+    ? 'এই ছবি/ভিডিও দুজনের কাছ থেকেই চিরতরে মুছে যাবে। আগে Save করেছেন? মুছবেন?'
+    : 'মেসেজ delete করবেন?';
+  if (!confirm(text)) return;
+  if (m.media_path) {
+    const { data, error } = await sb.storage.from(BUCKET).remove([m.media_path]);
+    if (error || !data || data.length === 0) { alert('ফাইল মোছা যায়নি — Storage policy পরীক্ষা করুন'); return; }
+  }
+  const { error } = await sb.from('messages').delete().eq('id', m.id);
+  if (error) { alert('Delete করা যায়নি — RLS policy পরীক্ষা করুন'); return; }
+  removeMsg(m.id);
+  refreshUsage();
+}
+
+async function saveAll() {
+  const items = [...msgs.values()].filter(m => m.media_path);
+  if (!items.length) { alert('কোনো ছবি/ভিডিও নেই'); return; }
+  if (!confirm(items.length + 'টি ফাইল নামানো হবে। Chrome একাধিক ডাউনলোডের অনুমতি চাইলে Allow দিন।')) return;
+  for (let i = 0; i < items.length; i++) {
+    setStatus(`নামানো হচ্ছে ${i + 1}/${items.length}…`);
+    await downloadMedia(items[i]);
+    await sleep(1200);
+  }
+  setStatus('');
+}
+$('saveAllBtn').onclick = saveAll;
+
+async function cleanOld() {
+  const s = prompt('আপনার পাঠানো কত দিনের পুরনো ছবি/ভিডিও মুছবেন? (দিন)', '30');
+  if (s === null) return;
+  const days = parseInt(s, 10);
+  if (!(days >= 0)) { alert('সঠিক সংখ্যা দিন'); return; }
+  const cutoff = new Date(Date.now() - days * 86400000).toISOString();
+  const { data, error } = await sb.from('messages')
+    .select('id,media_path,media_size')
+    .eq('sender_id', me).not('media_path', 'is', null).lt('created_at', cutoff);
+  if (error) { alert('খুঁজে পাওয়া যায়নি'); return; }
+  if (!data.length) { alert('এমন কোনো ফাইল নেই'); return; }
+  const total = data.reduce((a, r) => a + (r.media_size || 0), 0);
+  if (!confirm(`${data.length}টি ফাইল (${fmtSize(total)}) দুজনের কাছ থেকেই চিরতরে মুছে যাবে। আগে "⬇ সব Save" করেছেন?`)) return;
+
+  setStatus('মোছা হচ্ছে…');
+  let deleted = 0;
+  for (let i = 0; i < data.length; i += 50) {
+    const chunk = data.slice(i, i + 50);
+    const { data: removed, error: e1 } = await sb.storage.from(BUCKET).remove(chunk.map(r => r.media_path));
+    if (e1 || !removed) break;
+    const ok = new Set(removed.map(o => o.name));
+    const ids = chunk.filter(r => ok.has(r.media_path)).map(r => r.id);
+    if (!ids.length) continue;
+    const { error: e2 } = await sb.from('messages').delete().in('id', ids);
+    if (e2) break;
+    ids.forEach(removeMsg);
+    deleted += ids.length;
+  }
+  setStatus('');
+  alert(deleted + 'টি ফাইল মোছা হয়েছে');
+  refreshUsage();
+}
+$('cleanBtn').onclick = cleanOld;
+
+async function refreshUsage() {
+  const el = $('usage');
+  const { data, error } = await sb.rpc('media_usage');
+  if (error || data == null) { el.textContent = ''; return; }
+  const used = Number(data);
+  el.textContent = '📦 ' + fmtSize(used) + ' / ' + fmtSize(STORAGE_LIMIT);
+  el.style.color = used > STORAGE_LIMIT * 0.95 ? '#ff7b7b' : used > STORAGE_LIMIT * 0.8 ? '#ffb347' : '';
+}
+
+// ---------- Auto-lock ----------
+document.addEventListener('visibilitychange', async () => {
+  if (!$('chat').classList.contains('on')) return;
+  if (uploading) return;
+  if (document.hidden) hiddenAt = Date.now();
+  else if (hiddenAt && Date.now() - hiddenAt > LOCK_AFTER_MS) {
+    hiddenAt = null; await lock();
+  } else {
+    hiddenAt = null;
+    await loadMessages();
+    await startRealtime();
+  }
+});
+
+sb.auth.onAuthStateChange((_event, session) => {
+  if (!session) {
+    me = null;
+    sessionStorage.removeItem('torino_ok');
+    stopRealtime();
+    clearChat();
+    if (!$('login').classList.contains('on')) show('login');
+  }
+});
+
+init();
+</script>
+</body>
+</html>
